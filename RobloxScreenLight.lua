@@ -7,7 +7,6 @@ Add to to global to light!!!
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
 local player = Players.LocalPlayer
@@ -32,7 +31,7 @@ frame.Parent = screenGui
 local textLabel = Instance.new("TextLabel")
 textLabel.Name = "TitleLabel"
 textLabel.Size = UDim2.new(1, 0, 0, 30)
-textLabel.Text = "Ultra 螢幕中央照明燈 V1.0μF"
+textLabel.Text = "Ultra 螢幕中央照明燈 V1.012μF"
 textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 textLabel.TextSize = 11
 textLabel.BackgroundTransparency = 1
@@ -110,8 +109,8 @@ lightTextBox.Parent = settingBox
 local brightText = Instance.new("TextLabel")
 brightText.Name = "BrightText"
 brightText.Position = UDim2.new(0, 0, 0.5, 0)
-brightText.Text = "亮度 : "
 brightText.Size = UDim2.new(0.5, 0, 0.5, 0)
+brightText.Text = "亮度 : "
 brightText.TextColor3 = Color3.fromRGB(255, 255, 255)
 brightText.TextSize = 12
 brightText.BackgroundTransparency = 1
@@ -178,15 +177,15 @@ local function saveOriginalLighting()
 end
 
 local function applyFullbrightOnce()
-	Lighting.Brightness = 4
+	Lighting.Brightness = 2.2
 	Lighting.ClockTime = 14
 	Lighting.FogStart = 100000
 	Lighting.FogEnd = 100000
 	Lighting.GlobalShadows = false
-	Lighting.Ambient = Color3.fromRGB(255, 255, 255)
-	Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
-	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 1
+	Lighting.Ambient = Color3.fromRGB(210, 210, 210)
+	Lighting.OutdoorAmbient = Color3.fromRGB(220, 220, 220)
+	Lighting.EnvironmentDiffuseScale = 0.7
+	Lighting.EnvironmentSpecularScale = 0.7
 
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	if atmosphere then
@@ -251,7 +250,7 @@ local function setFullbrightState(enabled)
 	end
 end
 
--- 建立照明燈零件
+-- 建立照明燈零件（僅在「方向」或「人體」模式使用，全亮模式不使用）
 local part = Instance.new("Part")
 part.Size = Vector3.new(0.2, 0.2, 0.2)
 part.Position = Vector3.new(0, -5000, 0)
@@ -262,7 +261,6 @@ part.CanTouch = false
 part.CanQuery = false
 part.Parent = Workspace
 
--- 建立 6 個方向的 SurfaceLight
 local lightFaces = {
 	Enum.NormalId.Front, Enum.NormalId.Back,
 	Enum.NormalId.Left, Enum.NormalId.Right,
@@ -284,25 +282,28 @@ for _, face in ipairs(lightFaces) do
 end
 
 local function syncLightAndFullbright()
-	local shouldFullbright = isLightEnabled and (oidPos == 2)
-	setFullbrightState(shouldFullbright)
+	local isFullbrightMode = isLightEnabled and (oidPos == 2)
+	local usePartLight = isLightEnabled and (oidPos ~= 2)
+
+	setFullbrightState(isFullbrightMode)
 
 	for _, light in ipairs(lights) do
-		light.Enabled = isLightEnabled
-		if oidPos == 2 then
-			light.Range = math.max(currentRange, 500)
-			light.Brightness = math.max(currentBrightness, 6)
-		else
-			light.Range = currentRange
-			light.Brightness = currentBrightness
-		end
+		light.Enabled = usePartLight
+		light.Range = currentRange
+		light.Brightness = currentBrightness
+	end
+
+	if not usePartLight then
+		part.Position = Vector3.new(0, -5000, 0)
 	end
 end
 
--- 影格刷新：射線／人體／全亮定位與 UI 展開動畫
+-- 影格刷新：僅在「方向」或「人體」且啟用時更新 part 位置
 RunService.RenderStepped:Connect(function(deltaTime)
+	local usePartLight = isLightEnabled and (oidPos ~= 2)
 	local character = player.Character
-	if character and camera then
+
+	if usePartLight and character and camera then
 		local rootPart = character:FindFirstChild("HumanoidRootPart")
 		local cameraOrigin = camera.CFrame.Position
 		local cameraDirection = camera.CFrame.LookVector * MAX_DISTANCE
@@ -311,8 +312,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
 
 		if oidPos == 1 and rootPart then
 			targetPosition = rootPart.Position
-		elseif oidPos == 2 then
-			targetPosition = cameraOrigin
 		else
 			local raycastParams = RaycastParams.new()
 			raycastParams.FilterDescendantsInstances = {character, part}
